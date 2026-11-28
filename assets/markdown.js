@@ -9,7 +9,7 @@ export function measureLyricCues(lyricCells, start, end) {
   for (const [index, cell] of lyricCells.entries()) {
     // A cell spanning a bar line belongs to the bar where its text begins.
     if (position >= start && position < end && (cell.textContent || cell.childElementCount)) {
-      cues.push({ index });
+      cues.push({ index, column: position - start, span: Math.min(cell.colSpan, end - position) });
     }
     position += cell.colSpan;
   }
@@ -67,16 +67,15 @@ function fitChordSheets(fragment) {
           position = next;
         }
         const lyrics = lyricRow.cloneNode(false);
-        const flow = document.createElement('td');
-        flow.className = 'lyric-flow';
-        flow.colSpan = end - start;
+        let column = 0;
         for (const cue of measureLyricCues([...lyricRow.cells], start, end)) {
-          const text = document.createElement('span');
-          text.className = 'lyric-text';
-          text.append(...[...lyricRow.cells[cue.index].childNodes].map(node => node.cloneNode(true)));
-          flow.append(text);
+          if (cue.column > column) lyrics.insertCell().colSpan = cue.column - column;
+          const cell = lyricRow.cells[cue.index].cloneNode(true);
+          cell.colSpan = cue.span;
+          lyrics.append(cell);
+          column = cue.column + cue.span;
         }
-        lyrics.append(flow);
+        if (column < end - start) lyrics.insertCell().colSpan = end - start - column;
         body.append(chords, lyrics);
         part.append(body);
         systems.append(part);
@@ -93,7 +92,7 @@ function fitChordSheets(fragment) {
       if (!guideAdded) {
         const guide = document.createElement('p');
         guide.className = 'chord-sheet-guide';
-        guide.textContent = '가사는 마디별로 위→아래';
+        guide.textContent = '가사는 노래를 시작하는 박 아래에 표시됩니다.';
         table.before(guide);
         guideAdded = true;
       }
